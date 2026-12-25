@@ -165,7 +165,6 @@ install_antigravity() {
     rsync -a \
       --exclude='.git' \
       --exclude='mcp_config.json' \
-      --exclude='.mcp.json' \
       --exclude='__pycache__' \
       --exclude='*.pyc' \
       --exclude='.DS_Store' \

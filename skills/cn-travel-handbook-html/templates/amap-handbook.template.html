@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>{{PAGE_TITLE}}</title>
+  <link rel="stylesheet" href="assets/vendor/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --soft: #f2f5f9;
+      --ink: #182230;
+      --muted: #667385;
+      --line: #e7edf4;
+      --sky: #2f9cf4;
+      --sky-soft: #eaf5ff;
+      --note-bg: #fef7d6; --note-ink: #8a5a00;
+      --chk-bg: #e7f4fe; --chk-ink: #1766a8;
+      --exp-bg: #e6f6f0; --exp-ink: #0f7657;
+      --pho-bg: #f3eefe; --pho-ink: #6344c6;
+      --shadow-sm: 0 2px 10px rgba(24, 34, 48, 0.05);
+      --shadow-md: 0 8px 28px rgba(24, 34, 48, 0.11);
+      --topbar-h: 54px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, textarea { font-family: inherit; }
+
+    /* Top Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h); z-index: 60;
+      background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; gap: 10px;
+    }
+    .tb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .pi-logo {
+      width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+      background: linear-gradient(135deg, #4db8ff, #228be6);
+      display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 14px;
+      box-shadow: 0 3px 10px rgba(47, 156, 244, 0.28);
+    }
+    .tb-title-wrap { min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+    .tb-title { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tb-meta {
+      display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+      font-size: 11.5px; color: var(--muted); background: var(--soft);
+      padding: 3px 8px; border-radius: 999px; font-weight: 600;
+    }
+    .tb-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .tb-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .tb-pill:hover { border-color: #cbd7e6; background: var(--soft); }
+    .tb-pill-dark { background: #182230; color: #fff; border-color: #182230; }
+    .tb-pill-dark:hover { background: #263447; }
+    .tb-budget-val { color: #7dd3fc; font-weight: 800; }
+
+    /* Split Workspace */
+    .workspace { position: fixed; top: var(--topbar-h); left: 0; right: 0; bottom: 0; display: flex; overflow: hidden; }
+    .itinerary-pane {
+      position: relative; z-index: 40;
+      width: 452px; max-width: 48vw; height: 100%; flex-shrink: 0;
+      background-color: #f8fafc;
+      background-image: radial-gradient(#d5dde8 1px, transparent 1px);
+      background-size: 18px 18px;
+      border-right: 1px solid var(--line);
+      display: flex; flex-direction: column;
+      transition: width 0.25s ease, transform 0.25s ease;
+    }
+    .workspace.pane-collapsed .itinerary-pane { width: 0; min-width: 0; border-right: 0; overflow: hidden; }
+    .sheet-grab-bar { display: none; }
+
+    /* Sticky Day Tabs */
+    .pane-tabs {
+      position: sticky; top: 0; z-index: 10; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .pane-tab-scroll { display: flex; align-items: center; gap: 1px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+    .pane-tab-scroll::-webkit-scrollbar { display: none; }
+    .ptab {
+      position: relative; border: 0; background: transparent; color: var(--muted);
+      padding: 9px 7px 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: color 0.15s;
+    }
+    .ptab:hover { color: var(--ink); }
+    .ptab.active { color: var(--ink); font-weight: 800; }
+    .ptab.active::after {
+      content: ""; position: absolute; left: 7px; right: 7px; bottom: 0; height: 2.5px;
+      border-radius: 999px; background: var(--tab-col, var(--sky));
+    }
+    .ptab-date { display: block; font-size: 10px; font-weight: 600; color: #8c98a8; line-height: 1.1; margin-top: 1px; }
+    .ptab.active .ptab-date { color: var(--tab-col, var(--sky)); }
+    .pane-collapse-btn {
+      border: 1px solid var(--line); background: #fff; color: var(--muted);
+      padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .pane-collapse-btn:hover { color: var(--ink); background: var(--soft); }
+    .pane-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 36px; }
+    .pane-scroll::-webkit-scrollbar { width: 6px; }
+    .pane-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+
+    /* Overview & Pastel Tools */
+    .sec-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 10px; }
+    .sec-head h2 { margin: 0; font-size: 15px; font-weight: 900; letter-spacing: -0.01em; }
+    .sec-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .ov-box {
+      background: rgba(241, 245, 250, 0.78); border: 1px solid #e6edf5;
+      border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;
+    }
+    .ov-day-card {
+      background: #fff; border: 1px solid #edf1f7; border-radius: 14px;
+      padding: 11px 12px; cursor: pointer; transition: all 0.16s; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+    .ov-day-card:hover { transform: translateY(-1px); border-color: #cfdbe9; box-shadow: var(--shadow-sm); }
+    .ov-day-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .day-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 7px; font-size: 11px; font-weight: 800; color: #fff; }
+    .ov-day-meta { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .ov-chain { font-size: 12.5px; color: #2b384a; line-height: 1.6; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+    .ov-arrow { color: #9fb0c4; font-weight: 700; margin: 0 1px; }
+
+    .tool-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+    .tool-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(15, 23, 42, 0.04);
+      cursor: pointer; transition: transform 0.14s, box-shadow 0.14s;
+    }
+    .tool-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .tool-card-left { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+    .tool-eng { font-family: "Georgia", "Times New Roman", serif; font-style: italic; font-size: 16px; font-weight: 700; }
+    .tool-zh { font-size: 13px; font-weight: 800; }
+    .tool-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.72); white-space: nowrap; }
+    .t-note { background: var(--note-bg); color: var(--note-ink); }
+    .t-chk  { background: var(--chk-bg);  color: var(--chk-ink); }
+    .t-exp  { background: var(--exp-bg);  color: var(--exp-ink); }
+    .t-pho  { background: var(--pho-bg);  color: var(--pho-ink); }
+
+    /* Timeline Stop Cards */
+    .day-block { margin-bottom: 22px; scroll-margin-top: 12px; }
+    .day-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 2px 10px; padding-bottom: 6px; border-bottom: 1px dashed #dde5ef; }
+    .day-banner-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .day-banner-title { font-size: 14px; font-weight: 900; color: var(--ink); }
+    .day-banner-sub { font-size: 11.5px; color: var(--muted); margin: 0 2px 10px; }
+
+    .stop-card {
+      background: #fff; border: 1.5px solid #edf1f6; border-radius: 16px;
+      padding: 11px 12px; box-shadow: var(--shadow-sm); cursor: pointer; transition: all 0.16s; position: relative;
+    }
+    .stop-card:hover { border-color: #cfdbe9; }
+    .stop-card.is-active {
+      border-color: var(--day-col, var(--sky));
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--day-col, var(--sky)) 16%, transparent), 0 8px 20px rgba(24, 34, 48, 0.08);
+    }
+    .stop-card.is-skipped { opacity: 0.56; border-style: dashed; background: #fbfcfe; }
+    .sc-row { display: flex; gap: 11px; align-items: flex-start; }
+    .sc-thumb-wrap { position: relative; flex-shrink: 0; }
+    .sc-thumb { width: 62px; height: 62px; border-radius: 12px; object-fit: cover; display: block; background: var(--soft); cursor: zoom-in; border: 1px solid #edf1f6; }
+    .sc-num {
+      position: absolute; top: -6px; left: -6px; min-width: 21px; height: 21px; padding: 0 5px;
+      border-radius: 999px; background: var(--day-col, var(--sky)); color: #fff; border: 2px solid #fff;
+      font-size: 11px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+    .stop-card.is-skipped .sc-num { background: #94a3b8; }
+    .sc-body { flex: 1; min-width: 0; }
+    .sc-top-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+    .sc-tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .cat-tag { font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: var(--soft); color: var(--muted); }
+    .cat-hotel { background: #e8f5ff; color: #1673c2; }
+    .cat-play  { background: #ebf8ea; color: #2b8a26; }
+    .cat-food  { background: #fff2e6; color: #c76214; }
+    .cat-spa   { background: #f3efff; color: #6741d9; }
+    .cat-train { background: #edf2ff; color: #3b5bdb; }
+    .cat-flex  { background: #fef3c7; color: #b45309; }
+    .sc-time { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .sc-title { margin: 0 0 4px; font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.35; }
+    .sc-summary { margin: 0; font-size: 12.2px; color: #4a5768; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .stop-card.is-active .sc-summary { -webkit-line-clamp: unset; display: block; }
+    .sc-memo-line { margin-top: 6px; display: flex; align-items: center; gap: 5px; }
+    .sc-memo-btn { border: 0; background: transparent; padding: 2px 4px; border-radius: 6px; color: #6b7b8f; font-size: 11.5px; cursor: pointer; text-align: left; }
+    .sc-memo-btn:hover { background: var(--soft); color: var(--ink); }
+    .sc-memo-btn.has-memo { color: #b45309; background: #fffbeb; font-weight: 600; padding: 3px 7px; }
+    .sc-extra { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px dashed #e6edf4; }
+    .stop-card.is-active .sc-extra { display: block; }
+    .sc-tip { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 7px 9px; font-size: 11.8px; color: #854d0e; margin-bottom: 8px; }
+    .sc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-btn {
+      display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: #fff;
+      color: var(--ink); padding: 5px 9px; border-radius: 9px; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 0.14s;
+    }
+    .mini-btn:hover { background: var(--soft); border-color: #cbd5e1; }
+    .mini-btn-pri { background: var(--day-col, var(--sky)); color: #fff; border-color: transparent; }
+    .mini-btn-pri:hover { filter: brightness(0.95); background: var(--day-col, var(--sky)); }
+    .mini-btn.copied { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .flex-toggle { border: 1px solid #e2e8f0; background: #fff; color: var(--muted); padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+    .flex-toggle.on { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+
+    .transit-link { position: relative; margin: 0 0 0 24px; padding: 7px 0 7px 18px; border-left: 2px dashed #cfd9e6; display: flex; align-items: center; gap: 6px; }
+    .transit-pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: #5c6b7e;
+      background: rgba(255, 255, 255, 0.85); border: 1px solid #e6edf5; padding: 3px 9px; border-radius: 999px; transition: all 0.14s;
+    }
+    .transit-pill:hover { background: #fff; color: var(--ink); border-color: #c5d3e3; }
+
+    /* Right Real-Amap Canvas */
+    .map-pane { position: relative; flex: 1; height: 100%; overflow: hidden; background: #eef3f8; }
+    #pi-amap { width: 100%; height: 100%; z-index: 1; }
+    #pi-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 430; }
+    .map-top-left { position: absolute; top: 12px; left: 12px; z-index: 520; display: flex; align-items: center; gap: 7px; }
+    .map-top-right { position: absolute; top: 12px; right: 12px; z-index: 520; display: flex; align-items: center; gap: 7px; }
+    .map-float-btn {
+      display: inline-flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(8px);
+      border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 999px; padding: 6px 12px;
+      font-size: 12px; font-weight: 800; color: var(--ink); box-shadow: 0 3px 12px rgba(15, 23, 42, 0.1); cursor: pointer;
+    }
+    .map-float-btn.active { background: #182230; color: #fff; }
+    .map-bl-ctrl { position: absolute; left: 14px; bottom: 72px; z-index: 520; display: flex; flex-direction: column; gap: 6px; }
+    .map-ico-btn {
+      width: 36px; height: 36px; border-radius: 12px; border: 1px solid rgba(15, 23, 42, 0.08);
+      background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 16px; font-weight: 800;
+      display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 12px rgba(15, 23, 42, 0.1);
+    }
+    .map-day-ribbon {
+      position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 520;
+      display: flex; align-items: center; gap: 5px; padding: 5px;
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 999px;
+      box-shadow: 0 6px 22px rgba(15, 23, 42, 0.14); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none;
+    }
+    .map-day-ribbon::-webkit-scrollbar { display: none; }
+    .md-chip {
+      display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted);
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .md-chip.active { background: var(--chip-col, #182230); color: #fff; }
+    .md-km { font-size: 10.5px; opacity: 0.78; font-weight: 700; }
+
+    .map-poi-card {
+      position: absolute; right: 14px; bottom: 72px; z-index: 530; width: 318px; max-width: calc(100% - 28px);
+      background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(12px);
+      border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 18px; box-shadow: var(--shadow-md); overflow: hidden; display: none;
+    }
+    .map-poi-card.open { display: block; }
+    .mpc-head { position: relative; height: 118px; background: var(--soft); }
+    .mpc-img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+    .mpc-close { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(15, 23, 42, 0.56); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .mpc-body { padding: 11px 13px 12px; }
+    .mpc-title { margin: 4px 0; font-size: 14.5px; font-weight: 900; line-height: 1.3; }
+    .mpc-dist { font-size: 11.5px; color: #0f7657; font-weight: 700; margin-bottom: 5px; }
+    .mpc-desc { font-size: 12px; color: #4a5768; margin: 0 0 9px; line-height: 1.48; }
+    .mpc-foot { display: flex; gap: 6px; }
+
+    /* Numbered Pins & Collision-Free Pills */
+    .pi-pin-wrap { position: relative; width: 0; height: 0; }
+    .pi-pin-dot {
+      position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+      min-width: 24px; height: 24px; padding: 0 5px; border-radius: 999px;
+      background: var(--pin-col, #2f9cf4); color: #fff; border: 2.5px solid #fff;
+      font-size: 11.5px; font-weight: 900; display: grid; place-items: center;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25); cursor: pointer; z-index: 25; transition: transform 0.15s;
+    }
+    .pi-pin-dot.is-active { transform: translate(-50%, -50%) scale(1.22); z-index: 45; }
+    .pi-pin-pill {
+      position: absolute; left: 0; top: 0;
+      background: rgba(255, 255, 255, 0.96); color: var(--ink);
+      border: 1.5px solid rgba(15, 23, 42, 0.1); border-radius: 10px;
+      padding: 4px 8px; box-shadow: 0 3px 12px rgba(15, 23, 42, 0.13);
+      white-space: nowrap; cursor: pointer; user-select: none; z-index: 30;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .pi-pin-pill.is-hotel { background: #182230; color: #fff; border-color: #fff; z-index: 36; }
+    .pi-pin-pill.is-active { border-color: var(--pin-col, #2f9cf4); border-width: 2px; z-index: 50; }
+    .pi-pill-top { display: flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800; line-height: 1.2; }
+    .pi-pill-sub { font-size: 10px; color: var(--muted); font-weight: 600; line-height: 1.15; }
+    .pi-pin-pill.is-hotel .pi-pill-sub { color: #cbd5e1; }
+    .pi-pill-dot-sm { width: 7px; height: 7px; border-radius: 999px; background: var(--pin-col, #2f9cf4); flex-shrink: 0; }
+    .leaflet-control-zoom { display: none !important; }
+    .leaflet-control-attribution { font-size: 10px !important; opacity: 0.72; }
+
+    /* Tool Modal & Lightbox */
+    .tool-overlay { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .tool-overlay.open { display: flex; }
+    .tool-modal { width: 560px; max-width: 100%; max-height: 84vh; background: #fff; border-radius: 22px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; overflow: hidden; }
+    .tm-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .tm-head h3 { margin: 0; font-size: 16px; font-weight: 900; }
+    .tm-close { width: 32px; height: 32px; border-radius: 999px; border: 0; background: var(--soft); color: var(--ink); font-size: 15px; font-weight: 800; cursor: pointer; }
+    .tm-body { padding: 16px 18px 22px; overflow-y: auto; flex: 1; }
+    .chk-prog { height: 7px; border-radius: 999px; background: var(--soft); overflow: hidden; margin: 8px 0 14px; }
+    .chk-prog-fill { height: 100%; background: linear-gradient(90deg, #2f9cf4, #4bb543); transition: width 0.2s; }
+    .chk-grp { font-size: 12px; font-weight: 800; color: var(--sky); margin: 12px 0 6px; }
+    .chk-row { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 7px; cursor: pointer; font-size: 12.8px; }
+    .chk-row input { width: 17px; height: 17px; accent-color: var(--sky); margin-top: 2px; flex-shrink: 0; }
+    .chk-row.done { opacity: 0.58; background: var(--soft); text-decoration: line-through; }
+    .exp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+    .exp-row:last-child { border-bottom: 0; }
+    .edit-inp { width: 104px; padding: 5px 9px; border-radius: 9px; border: 1.5px solid var(--sky); background: var(--sky-soft); font-size: 13px; font-weight: 800; color: #1463a8; text-align: right; }
+    .note-card { background: #fffdf2; border: 1px solid #f7e6a5; border-radius: 14px; padding: 11px 13px; margin-bottom: 10px; font-size: 12.6px; }
+    .note-card h4 { margin: 0 0 6px; font-size: 13.5px; color: #7c4a03; }
+    .note-card ul { margin: 0; padding-left: 17px; color: #4b5563; }
+    .note-card li { margin-bottom: 4px; }
+    .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .photo-tile { position: relative; border-radius: 12px; overflow: hidden; cursor: zoom-in; aspect-ratio: 4/3; background: var(--soft); }
+    .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .photo-tile span { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; background: linear-gradient(transparent, rgba(15, 23, 42, 0.72)); color: #fff; font-size: 11px; font-weight: 700; }
+    .memo-input { width: 100%; min-height: 92px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); font-size: 13px; resize: vertical; margin-bottom: 10px; }
+    .memo-input:focus { outline: none; border-color: var(--sky); }
+    .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, 0.86); display: none; align-items: center; justify-content: center; padding: 18px; }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 100%; max-height: 78vh; border-radius: 14px; object-fit: contain; }
+    .lb-close { position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; }
+    .lb-cap { color: rgba(255, 255, 255, 0.92); font-size: 13px; text-align: center; margin-top: 10px; }
+
+    /* Mobile 3-Snap Draggable Bottom-Sheet */
+    @media (max-width: 899px) {
+      .tb-meta, .pane-collapse-btn, .map-day-ribbon { display: none; }
+      .tb-title { font-size: 14px; }
+      .tb-pill { padding: 5px 9px; font-size: 11.5px; }
+      .workspace { display: block; }
+      .map-pane { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .map-bl-ctrl { left: 10px; top: 56px; bottom: auto; }
+      .map-ico-btn { width: 32px; height: 32px; font-size: 14px; border-radius: 10px; }
+      .map-top-left { top: 10px; left: 10px; }
+      .map-top-right { top: 10px; right: 10px; }
+      .map-float-btn { padding: 5px 10px; font-size: 11.5px; }
+
+      .itinerary-pane {
+        position: fixed; left: 0; right: 0; bottom: 0; width: 100% !important; max-width: 100%;
+        height: 56dvh; border-right: 0; border-radius: 22px 22px 0 0;
+        box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.14); transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .itinerary-pane.sheet-map  { height: 19dvh; }
+      .itinerary-pane.sheet-half { height: 56dvh; }
+      .itinerary-pane.sheet-full { height: 87dvh; }
+
+      .sheet-grab-bar {
+        display: flex; align-items: center; justify-content: center; position: relative;
+        min-height: 32px; padding: 10px 14px 8px; background: rgba(255, 255, 255, 0.96);
+        border-radius: 22px 22px 0 0; cursor: grab; touch-action: none; flex-shrink: 0;
+      }
+      .sheet-handle { width: 38px; height: 4.5px; border-radius: 999px; background: #cbd5e1; }
+      .sheet-snap-btn {
+        position: absolute; right: 12px; top: 50%; transform: translateY(-50%); border: 0; background: var(--soft);
+        color: var(--muted); font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px; cursor: pointer; line-height: 1.2;
+      }
+      .ptab { padding: 8px 6px 7px; font-size: 12px; flex: 1; text-align: center; }
+      .ptab-date { font-size: 9.5px; }
+      .pi-pin-pill { padding: 3px 6px; border-radius: 8px; }
+      .pi-pill-top { font-size: 10.5px; }
+      .pi-pill-sub { font-size: 9.5px; }
+      .pi-pin-dot { min-width: 21px; height: 21px; font-size: 10.5px; border-width: 2px; }
+      .map-poi-card { left: 10px; right: 10px; width: auto; bottom: calc(20dvh + 10px); }
+      .itinerary-pane.sheet-half ~ .map-pane .map-poi-card,
+      .itinerary-pane.sheet-full ~ .map-pane .map-poi-card { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="tb-left">
+      <div class="pi-logo" id="tb-logo">旅</div>
+      <div class="tb-title-wrap">
+        <div class="tb-title" id="tb-title">旅行攻略</div>
+        <span class="tb-meta" id="tb-meta"></span>
+      </div>
+    </div>
+    <div class="tb-right">
+      <button class="tb-pill" id="btn-open-chk" type="button">✅ 清单</button>
+      <button class="tb-pill tb-pill-dark" id="btn-open-exp" type="button">
+        <span>💰</span><span class="tb-budget-val" id="top-budget-val"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="workspace" class="workspace">
+    <aside id="itinerary-pane" class="itinerary-pane sheet-half">
+      <div id="sheet-grab" class="sheet-grab-bar">
+        <div class="sheet-handle"></div>
+        <button id="btn-sheet-cycle" class="sheet-snap-btn" type="button">⤢ 切换视图</button>
+      </div>
+      <div class="pane-tabs">
+        <div id="pane-tab-scroll" class="pane-tab-scroll"></div>
+        <button id="btn-collapse-pane" class="pane-collapse-btn" type="button">◂ 收起</button>
+      </div>
+      <div id="pane-scroll" class="pane-scroll"></div>
+    </aside>
+
+    <section class="map-pane">
+      <div id="pi-amap"></div>
+      <svg id="pi-svg"></svg>
+      <div class="map-top-left">
+        <button id="btn-expand-pane" class="map-float-btn" type="button" style="display:none">▸ 展开行程</button>
+        <button id="btn-sat" class="map-float-btn" type="button">🛰️ 卫星</button>
+      </div>
+      <div class="map-top-right">
+        <button id="btn-fit" class="map-float-btn" type="button">⌖ 全览</button>
+      </div>
+      <div class="map-bl-ctrl">
+        <button id="btn-zin" class="map-ico-btn" type="button" title="放大">＋</button>
+        <button id="btn-zout" class="map-ico-btn" type="button" title="缩小">－</button>
+      </div>
+      <div id="map-poi-card" class="map-poi-card"></div>
+      <div id="map-day-ribbon" class="map-day-ribbon"></div>
+    </section>
+  </div>
+
+  <div id="tool-overlay" class="tool-overlay">
+    <div class="tool-modal">
+      <div class="tm-head"><h3 id="tm-title">工具</h3><button id="tm-close" class="tm-close" type="button">✕</button></div>
+      <div id="tm-body" class="tm-body"></div>
+    </div>
+  </div>
+
+  <div id="lightbox" class="lightbox">
+    <button id="lb-close" class="lb-close" type="button">✕</button>
+    <div style="max-width:860px;text-align:center"><img id="lb-img" alt="实景大图" /><div id="lb-cap" class="lb-cap"></div></div>
+  </div>
+
+  <script src="assets/vendor/leaflet.js"></script>
+  <script>window.__TRIP_DATA__ = {{TRIP_DATA_JSON}};</script>
+  <script>
+  (function () {
+    const D = window.__TRIP_DATA__;
+    const PFX = D.storagePrefix || "travel_cn_v2";
+    const CHK_KEY  = `${PFX}_chk`;
+    const EDIT_KEY = `${PFX}_edit`;
+    const MEMO_KEY = `${PFX}_memos`;
+    const SKIP_KEY = `${PFX}_skips`;
+    const PHOTO_PFX = D.photoPrefix != null ? D.photoPrefix : "assets/photos/";
+    const DAY_PALETTE = ["#2f9cf4", "#f48636", "#4bb543", "#8466ef", "#e64980", "#0ca678", "#5c7cfa"];
+
+    const POIS = D.pois || {};
+    const DAYS = (D.days || []).map((d, idx) => ({ color: DAY_PALETTE[idx % DAY_PALETTE.length], ...d }));
+    const CHECKLIST = D.checklist || [];
+    const NOTES = D.notes || [];
+    const BUDGET_CFG = D.budget || { items: [] };
+
+    const photoUrl = (p) => (!p ? "" : (/^(https?:|data:|\/)/.test(p) || p.startsWith(PHOTO_PFX) ? p : `${PHOTO_PFX}${p}`));
+    const amapNav = (lng, lat, name) => `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent(name)}&coordinate=gaode&callnative=1`;
+    const amapRoute = (a, b, mode = "car") => `https://uri.amap.com/navigation?from=${a.lng},${a.lat},${encodeURIComponent(a.short)}&to=${b.lng},${b.lat},${encodeURIComponent(b.short)}&mode=${mode}&coordinate=gaode&callnative=1`;
+    const loadJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
+    const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+    document.getElementById("tb-logo").textContent = (D.meta && D.meta.logoText) || "旅";
+    document.getElementById("tb-title").textContent = (D.meta && D.meta.title) || "旅行攻略";
+    document.getElementById("tb-meta").textContent = (D.meta && D.meta.subtitle) ? `📅 ${D.meta.subtitle}` : "";
+
+    const STOP_MAP = {};
+    DAYS.forEach((d) => d.stops.forEach((s) => { STOP_MAP[s.sid] = { ...s, dayId: d.id, dayColor: d.color }; }));
+
+    const savedSkips = loadJSON(SKIP_KEY);
+    DAYS.forEach((d) => d.stops.forEach((s) => { if (s.defaultSkipped && !(s.sid in savedSkips)) savedSkips[s.sid] = true; }));
+
+    const firstDay = DAYS[0];
+    const firstStop = firstDay && (firstDay.stops.find((s) => !savedSkips[s.sid]) || firstDay.stops[0]);
+
+    const state = {
+      activeTab: "overview",
+      mapScope: firstDay ? firstDay.id : "overview",
+      activeSid: firstStop ? firstStop.sid : "",
+      satMode: false,
+      sheetSnap: "half",
+      checked: loadJSON(CHK_KEY),
+      memos: loadJSON(MEMO_KEY),
+      skips: savedSkips,
+      edits: loadJSON(EDIT_KEY),
+      openPoiCard: false
+    };
+
+    const isMobile = () => window.innerWidth < 900;
+    const isSkipped = (sid) => !!state.skips[sid];
+
+    function getBudget() {
+      let base = 0, extra = 0;
+      const missingLabels = [];
+      (BUDGET_CFG.items || []).forEach((it) => {
+        if (it.editable) {
+          const val = Number(state.edits[it.key] || 0) || 0;
+          if (val > 0) extra += val;
+          else missingLabels.push(it.shortTag || BUDGET_CFG.unitSuffix || "待填项");
+        } else {
+          base += Number(it.amount || 0);
+        }
+      });
+      const total = base + extra;
+      const label = missingLabels.length ? `¥${total.toLocaleString("en-US")}+${missingLabels.join("+")}` : `¥${total.toLocaleString("en-US")}`;
+      return { base, extra, total, label };
+    }
+    function updateTopBudget() { const el = document.getElementById("top-budget-val"); if (el) el.textContent = getBudget().label; }
+
+    function renderPaneTabs() {
+      const tabs = [
+        { id: "overview", label: "总览", sub: `${DAYS.length}天`, col: "#182230" },
+        ...DAYS.map((d) => ({ id: d.id, label: d.label, sub: d.shortDate, col: d.color })),
+        { id: "tools", label: "工具", sub: "账本/清单", col: "#0f7657" }
+      ];
+      document.getElementById("pane-tab-scroll").innerHTML = tabs.map((t) => `
+        <button type="button" class="ptab ${state.activeTab === t.id ? "active" : ""}" data-ptab="${t.id}" style="--tab-col:${t.col}">
+          <span>${t.label}</span><span class="ptab-date">${t.sub}</span>
+        </button>`).join("");
+      document.querySelectorAll("[data-ptab]").forEach((btn) => btn.addEventListener("click", () => {
+        const id = btn.dataset.ptab;
+        state.activeTab = id;
+        if (id === "overview") { state.mapScope = "overview"; state.openPoiCard = false; }
+        else if (DAYS.some((d) => d.id === id)) {
+          state.mapScope = id;
+          const day = DAYS.find((d) => d.id === id);
+          state.activeSid = (day.stops.find((s) => !isSkipped(s.sid)) || day.stops[0]).sid;
+          state.openPoiCard = !isMobile();
+        }
+        renderPaneTabs(); renderPaneBody(); renderMapRibbon(); drawMap(true); renderMapPoiCard();
+        document.getElementById("pane-scroll").scrollTop = 0;
+      }));
+    }
+
+    function renderToolsStackHtml() {
+      const doneCount = CHECKLIST.filter((c) => state.checked[c.id]).length;
+      const b = getBudget();
+      const photoCount = new Set(DAYS.flatMap((d) => d.stops.map((s) => s.photo)).filter(Boolean)).size;
+      return `
+        <div class="tool-stack">
+          <div class="tool-card t-note" data-open-tool="notes"><div class="tool-card-left"><span class="tool-eng">Note</span><span class="tool-zh">避坑便签 & 订房备注</span></div><span class="tool-badge">一键复制 ↗</span></div>
+          <div class="tool-card t-chk" data-open-tool="check"><div class="tool-card-left"><span class="tool-eng">CheckList</span><span class="tool-zh">行前待办清单</span></div><span class="tool-badge">${doneCount} / ${CHECKLIST.length}</span></div>
+          <div class="tool-card t-exp" data-open-tool="expenses"><div class="tool-card-left"><span class="tool-eng">Expenses</span><span class="tool-zh">旅行账本</span></div><span class="tool-badge">${b.label}</span></div>
+          <div class="tool-card t-pho" data-open-tool="photos"><div class="tool-card-left"><span class="tool-eng">Photo</span><span class="tool-zh">实景图库</span></div><span class="tool-badge">${photoCount} 张实拍 ↗</span></div>
+        </div>`;
+    }
+
+    function renderOverviewHtml() {
+      return `
+        <div class="sec-head"><h2>行程总览</h2><span class="sec-sub">点击任一天联动地图</span></div>
+        <div class="ov-box">${DAYS.map((d) => {
+          const activeStops = d.stops.filter((s) => !isSkipped(s.sid));
+          return `
+            <div class="ov-day-card" data-jump-day="${d.id}">
+              <div class="ov-day-top">
+                <span class="day-pill" style="background:${d.color}">${d.label} · ${d.shortDate}</span>
+                <span class="ov-day-meta">${d.city} · ${activeStops.length} 站</span>
+              </div>
+              <div class="ov-chain">${activeStops.map((s, idx) => `<span>${POIS[s.poi].short}</span>${idx < activeStops.length - 1 ? '<span class="ov-arrow">→</span>' : ""}`).join("")}</div>
+            </div>`;
+        }).join("")}</div>
+        <div class="sec-head"><h2>工具</h2><span class="sec-sub">随身手账箱</span></div>
+        ${renderToolsStackHtml()}`;
+    }
+
+    function renderDayBlockHtml(day) {
+      let seq = 0;
+      return `
+        <section class="day-block" id="day-sec-${day.id}" style="--day-col:${day.color}">
+          <div class="day-banner">
+            <div class="day-banner-left"><span class="day-pill" style="background:${day.color}">${day.label}</span><span class="day-banner-title">${day.shortDate} · ${day.city}</span></div>
+            <span class="sec-sub">${day.kmLabel || ""}</span>
+          </div>
+          ${day.sub ? `<div class="day-banner-sub">${day.sub}</div>` : ""}
+          ${day.stops.map((s, idx) => {
+            const skipped = isSkipped(s.sid), numLabel = skipped ? "备" : String(++seq);
+            const poiObj = POIS[s.poi], extraObj = s.extraPoi ? POIS[s.extraPoi] : null;
+            const isAct = state.activeSid === s.sid, memo = state.memos[s.sid] || "";
+            const nextStop = day.stops[idx + 1], nextPoi = nextStop ? POIS[nextStop.poi] : null;
+            const imgSrc = photoUrl(s.photo);
+            return `
+              <article class="stop-card ${isAct ? "is-active" : ""} ${skipped ? "is-skipped" : ""}" id="card-${s.sid}" data-sid="${s.sid}" data-day="${day.id}">
+                <div class="sc-row">
+                  <div class="sc-thumb-wrap">
+                    ${imgSrc ? `<img class="sc-thumb" src="${imgSrc}" alt="${s.title}" data-lb="${imgSrc}" data-lb-cap="${s.title}" />` : `<div class="sc-thumb"></div>`}
+                    <span class="sc-num">${numLabel}</span>
+                  </div>
+                  <div class="sc-body">
+                    <div class="sc-top-meta">
+                      <div class="sc-tags"><span class="cat-tag ${s.catCls || "cat-play"}">${s.cat}</span><span class="sc-time">${s.time}</span></div>
+                      ${s.optional ? `<button type="button" class="flex-toggle ${skipped ? "" : "on"}" data-toggle-skip="${s.sid}">${skipped ? "+ 加入路线" : "✓ 已纳入"}</button>` : ""}
+                    </div>
+                    <h3 class="sc-title">${s.title}</h3>
+                    <p class="sc-summary">${s.desc}</p>
+                    <div class="sc-memo-line"><button type="button" class="sc-memo-btn ${memo ? "has-memo" : ""}" data-edit-memo="${s.sid}">${memo ? `📝 ${memo}` : "备注 ✎"}</button></div>
+                  </div>
+                </div>
+                <div class="sc-extra">
+                  ${s.tip ? `<div class="sc-tip">💡 ${s.tip}</div>` : ""}
+                  <div class="sc-actions">
+                    <a class="mini-btn mini-btn-pri" href="${amapNav(poiObj.lng, poiObj.lat, poiObj.name)}" target="_blank">🧭 导航 · ${poiObj.short}</a>
+                    ${extraObj ? `<a class="mini-btn" href="${amapNav(extraObj.lng, extraObj.lat, extraObj.name)}" target="_blank">🧭 ${extraObj.short}</a>` : ""}
+                    ${s.copyRemark ? `<button type="button" class="mini-btn" data-copy="${s.copyRemark}">📋 复制订房备注</button>` : ""}
+                    ${(s.links || []).map((lk) => `<a class="mini-btn" href="${lk.url}" target="_blank">${lk.label}</a>`).join("")}
+                  </div>
+                </div>
+              </article>
+              ${s.nextTransit && nextPoi ? `<div class="transit-link"><a class="transit-pill" href="${amapRoute(poiObj, nextPoi, s.nextTransit.mode)}" target="_blank"><span>${s.nextTransit.icon}</span><span>${s.nextTransit.text}</span><span>›</span></a></div>` : ""}`;
+          }).join("")}
+        </section>`;
+    }
+
+    function renderPaneBody() {
+      const box = document.getElementById("pane-scroll");
+      if (state.activeTab === "overview") box.innerHTML = renderOverviewHtml() + DAYS.map(renderDayBlockHtml).join("");
+      else if (state.activeTab === "tools") box.innerHTML = `<div class="sec-head"><h2>旅行工具箱</h2><span class="sec-sub">点卡片打开详情</span></div>${renderToolsStackHtml()}`;
+      else box.innerHTML = renderDayBlockHtml(DAYS.find((d) => d.id === state.activeTab) || DAYS[0]);
+
+      box.querySelectorAll("[data-jump-day]").forEach((el) => el.addEventListener("click", () => {
+        const did = el.dataset.jumpDay;
+        state.activeTab = did; state.mapScope = did;
+        const day = DAYS.find((d) => d.id === did);
+        state.activeSid = (day.stops.find((s) => !isSkipped(s.sid)) || day.stops[0]).sid;
+        state.openPoiCard = !isMobile();
+        renderPaneTabs(); renderPaneBody(); renderMapRibbon(); drawMap(true); renderMapPoiCard();
+        document.getElementById("pane-scroll").scrollTop = 0;
+      }));
+      box.querySelectorAll("[data-open-tool]").forEach((el) => el.addEventListener("click", () => openToolModal(el.dataset.openTool)));
+      box.querySelectorAll(".stop-card").forEach((card) => card.addEventListener("click", (e) => {
+        if (e.target.closest("a, button, [data-lb]")) return;
+        const sid = card.dataset.sid, did = card.dataset.day;
+        state.activeSid = sid; state.mapScope = did; state.openPoiCard = !isMobile();
+        box.querySelectorAll(".stop-card").forEach((c) => c.classList.toggle("is-active", c.dataset.sid === sid));
+        renderMapRibbon(); drawMap(false); flyToStop(sid); renderMapPoiCard();
+      }));
+      box.querySelectorAll("[data-toggle-skip]").forEach((btn) => btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.skips[btn.dataset.toggleSkip] = !state.skips[btn.dataset.toggleSkip];
+        saveJSON(SKIP_KEY, state.skips); renderPaneBody(); drawMap(false);
+      }));
+      box.querySelectorAll("[data-edit-memo]").forEach((btn) => btn.addEventListener("click", (e) => { e.stopPropagation(); openMemoModal(btn.dataset.editMemo); }));
+      bindCommon(box);
+    }
+
+    function bindCommon(root) {
+      root.querySelectorAll("[data-lb]").forEach((img) => img.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("lb-img").src = img.dataset.lb;
+        document.getElementById("lb-cap").textContent = img.dataset.lbCap || "";
+        document.getElementById("lightbox").classList.add("open");
+      }));
+      root.querySelectorAll("[data-copy]").forEach((btn) => btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        try { await navigator.clipboard.writeText(btn.dataset.copy); } catch {}
+        const orig = btn.textContent; btn.classList.add("copied"); btn.textContent = "✓ 已复制";
+        setTimeout(() => { btn.classList.remove("copied"); btn.textContent = orig; }, 1500);
+      }));
+    }
+
+    function renderMapRibbon() {
+      const ovBadge = (D.overview && D.overview.kmBadge) || `${DAYS.length}天全景`;
+      const items = [
+        { id: "overview", label: "总览", km: ovBadge, col: "#182230" },
+        ...DAYS.map((d) => ({ id: d.id, label: d.label, km: d.city.split(" ")[0], col: d.color }))
+      ];
+      document.getElementById("map-day-ribbon").innerHTML = items.map((it) => `
+        <button type="button" class="md-chip ${state.mapScope === it.id ? "active" : ""}" data-mscope="${it.id}" style="--chip-col:${it.col}">
+          <span>${it.label}</span><span class="md-km">${it.km}</span>
+        </button>`).join("");
+      document.querySelectorAll("[data-mscope]").forEach((b) => b.addEventListener("click", () => {
+        const sc = b.dataset.mscope;
+        state.mapScope = sc; state.activeTab = sc === "overview" ? "overview" : sc;
+        if (sc !== "overview") {
+          const day = DAYS.find((d) => d.id === sc);
+          state.activeSid = (day.stops.find((s) => !isSkipped(s.sid)) || day.stops[0]).sid;
+          state.openPoiCard = !isMobile();
+        } else state.openPoiCard = false;
+        renderPaneTabs(); renderPaneBody(); renderMapRibbon(); drawMap(true); renderMapPoiCard();
+      }));
+    }
+
+    function renderMapPoiCard() {
+      const el = document.getElementById("map-poi-card");
+      const stop = STOP_MAP[state.activeSid];
+      if (!state.openPoiCard || !stop || state.mapScope === "overview") { el.classList.remove("open"); return; }
+      const day = DAYS.find((d) => d.id === stop.dayId);
+      const list = day.stops.filter((s) => !isSkipped(s.sid));
+      const idx = Math.max(0, list.findIndex((s) => s.sid === stop.sid));
+      const prev = list[(idx - 1 + list.length) % list.length], next = list[(idx + 1) % list.length];
+      const poiObj = POIS[stop.poi], imgSrc = photoUrl(stop.photo);
+      el.innerHTML = `
+        <div class="mpc-head">${imgSrc ? `<img class="mpc-img" src="${imgSrc}" alt="${stop.title}" data-lb="${imgSrc}" data-lb-cap="${stop.title}" />` : ""}<button class="mpc-close" id="mpc-close" type="button">✕</button></div>
+        <div class="mpc-body" style="--day-col:${day.color}">
+          <div class="sc-tags"><span class="day-pill" style="background:${day.color}">${day.label}</span><span class="cat-tag ${stop.catCls || "cat-play"}">${stop.cat}</span><span class="sc-time">${stop.time}</span></div>
+          <div class="mpc-title">${stop.title}</div>
+          <div class="mpc-dist">📍 ${poiObj.name}</div>
+          <p class="mpc-desc">${stop.desc}</p>
+          <div class="mpc-foot">
+            <a class="mini-btn mini-btn-pri" style="flex:1;justify-content:center" href="${amapNav(poiObj.lng, poiObj.lat, poiObj.name)}" target="_blank">🧭 高德导航</a>
+            <button class="mini-btn" type="button" data-step-sid="${prev.sid}">← 上一站</button>
+            <button class="mini-btn" type="button" data-step-sid="${next.sid}">下一站 →</button>
+          </div>
+        </div>`;
+      el.classList.add("open");
+      bindCommon(el);
+      document.getElementById("mpc-close")?.addEventListener("click", () => { state.openPoiCard = false; el.classList.remove("open"); });
+      el.querySelectorAll("[data-step-sid]").forEach((btn) => btn.addEventListener("click", () => focusStopFromMap(btn.dataset.stepSid)));
+    }
+
+    function focusStopFromMap(sid) {
+      const stop = STOP_MAP[sid]; if (!stop) return;
+      state.activeSid = sid;
+      if (state.mapScope === "overview") state.mapScope = stop.dayId;
+      if (state.activeTab !== "overview" && state.activeTab !== stop.dayId) { state.activeTab = stop.dayId; renderPaneTabs(); renderPaneBody(); }
+      else document.querySelectorAll(".stop-card").forEach((c) => c.classList.toggle("is-active", c.dataset.sid === sid));
+      state.openPoiCard = true;
+      renderMapRibbon(); drawMap(false); flyToStop(sid); renderMapPoiCard();
+      document.getElementById(`card-${sid}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    // Real Amap GCJ-02 Engine
+    let liveMap = null, vecL = null, satImg = null, satLbl = null, routeL = null, pinL = null;
+    let mapBounds = null, pinReg = [];
+
+    const getSheetH = () => (isMobile() ? (document.getElementById("itinerary-pane")?.getBoundingClientRect().height || 0) : 0);
+    const getFitOptions = () => (isMobile()
+      ? { paddingTopLeft: [32, 56], paddingBottomRight: [32, Math.round(getSheetH() + 26)], maxZoom: 15, animate: false }
+      : { paddingTopLeft: [62, 56], paddingBottomRight: [62, 88], maxZoom: 16, animate: false });
+
+    function mountMap() {
+      const box = document.getElementById("pi-amap");
+      if (!box || typeof L === "undefined") return;
+      const initPoi = firstStop ? POIS[firstStop.poi] : Object.values(POIS)[0];
+      liveMap = L.map(box, { zoomControl: false, preferCanvas: true, minZoom: 4, maxZoom: 18 }).setView([initPoi.lat, initPoi.lng], 13);
+      vecL   = L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", { subdomains: "1234", maxZoom: 18, attribution: "© 高德地图" });
+      satImg = L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}", { subdomains: "1234", maxZoom: 18 });
+      satLbl = L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}", { subdomains: "1234", maxZoom: 18 });
+      vecL.addTo(liveMap);
+
+      routeL = L.layerGroup().addTo(liveMap);
+      pinL   = L.layerGroup().addTo(liveMap);
+      liveMap.on("move zoom resize moveend zoomend", layoutPills);
+
+      box.addEventListener("click", (e) => {
+        const hit = e.target.closest("[data-pin-sid]");
+        if (hit) { e.stopPropagation(); focusStopFromMap(hit.dataset.pinSid); return; }
+        const dayHit = e.target.closest("[data-ov-day]");
+        if (dayHit) {
+          e.stopPropagation();
+          const did = dayHit.dataset.ovDay;
+          state.activeTab = did; state.mapScope = did;
+          const day = DAYS.find((d) => d.id === did);
+          state.activeSid = (day.stops.find((s) => !isSkipped(s.sid)) || day.stops[0]).sid;
+          state.openPoiCard = !isMobile();
+          renderPaneTabs(); renderPaneBody(); renderMapRibbon(); drawMap(true); renderMapPoiCard();
+        }
+      });
+
+      drawMap(true);
+      setTimeout(() => { liveMap.invalidateSize(false); if (mapBounds) liveMap.fitBounds(mapBounds, getFitOptions()); layoutPills(); }, 180);
+      setTimeout(() => { liveMap.invalidateSize(false); if (mapBounds) liveMap.fitBounds(mapBounds, getFitOptions()); layoutPills(); }, 500);
+    }
+
+    function flyToStop(sid) {
+      const stop = STOP_MAP[sid]; if (!stop || !liveMap) return;
+      const p = POIS[stop.poi]; if (!p) return;
+      if (isMobile()) {
+        const z = Math.max(liveMap.getZoom(), 13);
+        const pt = liveMap.project([p.lat, p.lng], z);
+        const target = liveMap.unproject([pt.x, pt.y + getSheetH() * 0.42], z);
+        liveMap.setView(target, z, { animate: true });
+      } else liveMap.panTo([p.lat, p.lng], { animate: true });
+    }
+
+    function getOverviewSpec() {
+      if (D.overview && D.overview.pins && D.overview.pins.length) return D.overview;
+      const pins = DAYS.map((d, i) => {
+        const s = d.stops.find((x) => !isSkipped(x.sid)) || d.stops[0];
+        const p = POIS[s.poi];
+        return { id: `ov_${d.id}`, day: d.id, lat: p.lat, lng: p.lng, col: d.color, num: `D${i + 1}`, title: `${d.label} ${d.city}`, sub: d.kmLabel || p.short };
+      });
+      return { pins, route: pins.map((p) => [p.lng, p.lat]) };
+    }
+
+    function drawMap(refit = false) {
+      if (!liveMap || !pinL) return;
+      pinL.clearLayers(); routeL.clearLayers(); pinReg = [];
+      const bPts = [];
+
+      if (state.mapScope === "overview") {
+        const ov = getOverviewSpec();
+        if (ov.route && ov.route.length >= 2) {
+          const latlngs = ov.route.map(([lo, la]) => [la, lo]);
+          L.polyline(latlngs, { color: "#ffffff", weight: 8, opacity: 0.9 }).addTo(routeL);
+          L.polyline(latlngs, { color: "#2f9cf4", weight: 4.5, opacity: 0.95, dashArray: "8, 6" }).addTo(routeL);
+        }
+        ov.pins.forEach((op) => {
+          bPts.push([op.lat, op.lng]);
+          L.marker([op.lat, op.lng], {
+            zIndexOffset: 700,
+            icon: L.divIcon({
+              className: "",
+              html: `<div class="pi-pin-wrap" data-ov-day="${op.day}">
+                <div class="pi-pin-dot" style="--pin-col:${op.col}">${op.num}</div>
+                <div class="pi-pin-pill" data-pill-id="${op.id}" style="--pin-col:${op.col}">
+                  <div class="pi-pill-top"><span class="pi-pill-dot-sm"></span><span>${op.title}</span></div>
+                  <div class="pi-pill-sub">${op.sub}</div>
+                </div>
+              </div>`,
+              iconSize: [0, 0]
+            })
+          }).addTo(pinL);
+          pinReg.push({ id: op.id, lat: op.lat, lng: op.lng, col: op.col, isAct: false, isHotel: false });
+        });
+      } else {
+        const day = DAYS.find((d) => d.id === state.mapScope) || DAYS[0];
+        const activeStops = day.stops.filter((s) => !isSkipped(s.sid));
+        const excl = day.excludeFromDayMapUnlessActive || [];
+        const mapStops = activeStops.filter((s) => !excl.includes(s.sid) || state.activeSid === s.sid);
+        const rPts = mapStops.map((s) => [POIS[s.poi].lat, POIS[s.poi].lng]);
+        if (day.loopBackToFirst && rPts.length >= 2) rPts.push(rPts[0]);
+
+        if (rPts.length >= 2) {
+          L.polyline(rPts, { color: "#ffffff", weight: 8, opacity: 0.92 }).addTo(routeL);
+          L.polyline(rPts, { color: day.color, weight: 4.2, opacity: 0.96, dashArray: "8, 6" }).addTo(routeL);
+        }
+
+        let seq = 0;
+        mapStops.forEach((s) => {
+          seq += 1;
+          const p = POIS[s.poi];
+          bPts.push([p.lat, p.lng]);
+          const isAct = state.activeSid === s.sid;
+          L.marker([p.lat, p.lng], {
+            zIndexOffset: isAct ? 950 : (s.isHotel ? 750 : 550),
+            icon: L.divIcon({
+              className: "",
+              html: `<div class="pi-pin-wrap" data-pin-sid="${s.sid}">
+                <div class="pi-pin-dot ${isAct ? "is-active" : ""}" style="--pin-col:${day.color}">${seq}</div>
+                <div class="pi-pin-pill ${s.isHotel ? "is-hotel" : ""} ${isAct ? "is-active" : ""}" data-pill-id="${s.sid}" style="--pin-col:${day.color}">
+                  <div class="pi-pill-top"><span class="pi-pill-dot-sm"></span><span>${seq}. ${p.short}</span></div>
+                  <div class="pi-pill-sub">${s.mapSub || s.time}</div>
+                </div>
+              </div>`,
+              iconSize: [0, 0]
+            })
+          }).addTo(pinL);
+          pinReg.push({ id: s.sid, lat: p.lat, lng: p.lng, col: day.color, isAct, isHotel: !!s.isHotel });
+        });
+      }
+
+      mapBounds = bPts.length ? L.latLngBounds(bPts) : null;
+      if (refit && mapBounds) liveMap.fitBounds(mapBounds, getFitOptions());
+      setTimeout(layoutPills, 55);
+    }
+
+    function layoutPills() {
+      const svg = document.getElementById("pi-svg");
+      if (!svg || !liveMap) return;
+      const sz = liveMap.getSize();
+      svg.setAttribute("viewBox", `0 0 ${sz.x} ${sz.y}`);
+      const sh = getSheetH(), topLimit = isMobile() ? 52 : 56;
+      const botLimit = isMobile() ? Math.max(topLimit + 80, sz.y - sh - 16) : (sz.y - 72);
+
+      const offsets = [
+        [0, -34], [0, 34], [-58, -24], [58, -24], [-58, 24], [58, 24],
+        [82, -14], [-82, -14], [82, 36], [-82, 36], [82, -48], [-82, -48],
+        [0, -70], [0, 70], [-108, -18], [108, -18], [-108, 34], [108, 34],
+        [-96, -64], [96, -64], [-96, 64], [96, 64], [0, -106], [0, 106],
+        [-134, -30], [134, -30], [-134, 34], [134, 34], [-72, -106], [72, -106], [-72, 106], [72, 106],
+        [0, -142], [0, 142], [-146, -74], [146, -74], [-146, 74], [146, 74]
+      ];
+      const placed = [];
+      const overlapArea = (box) => placed.reduce((sum, b) => {
+        const ox = Math.min(box.x2, b.x2) - Math.max(box.x1, b.x1);
+        const oy = Math.min(box.y2, b.y2) - Math.max(box.y1, b.y1);
+        return sum + (ox > 0 && oy > 0 ? ox * oy : 0);
+      }, 0);
+
+      let lines = "";
+      [...pinReg].sort((a, b) => (b.isAct - a.isAct) || (b.isHotel - a.isHotel)).forEach((rec) => {
+        const pill = document.querySelector(`[data-pill-id="${rec.id}"]`); if (!pill) return;
+        const pt = liveMap.latLngToContainerPoint([rec.lat, rec.lng]);
+        const w = Math.max(84, pill.offsetWidth || 104), h = Math.max(30, pill.offsetHeight || 34), pad = isMobile() ? 4 : 6;
+        const clampX = (x) => Math.max(w / 2 + 8, Math.min(sz.x - w / 2 - 8, x));
+        const clampY = (y) => Math.max(topLimit + h / 2, Math.min(botLimit - h / 2, y));
+        let best = null;
+        for (const [dx, dy] of offsets) {
+          const cx = clampX(pt.x + dx), cy = clampY(pt.y + dy);
+          const box = { x1: cx - w / 2 - pad, y1: cy - h / 2 - pad, x2: cx + w / 2 + pad, y2: cy + h / 2 + pad };
+          const area = overlapArea(box), dist = Math.hypot(cx - pt.x, cy - pt.y);
+          if (area === 0) { best = { dx: cx - pt.x, dy: cy - pt.y, box, area: 0, dist }; break; }
+          if (!best || area < best.area || (area === best.area && dist < best.dist)) best = { dx: cx - pt.x, dy: cy - pt.y, box, area, dist };
+        }
+        const chosen = best ? [best.dx, best.dy] : [0, -34];
+        if (best) placed.push(best.box);
+        pill.style.transform = `translate(calc(-50% + ${chosen[0].toFixed(1)}px), calc(-50% + ${chosen[1].toFixed(1)}px))`;
+        if (Math.hypot(chosen[0], chosen[1]) > 20) {
+          lines += `<line x1="${pt.x.toFixed(1)}" y1="${pt.y.toFixed(1)}" x2="${(pt.x + chosen[0]).toFixed(1)}" y2="${(pt.y + chosen[1]).toFixed(1)}" stroke="${rec.col}" stroke-width="${rec.isAct ? 2.2 : 1.4}" stroke-opacity="${rec.isAct ? 0.88 : 0.52}" ${rec.isAct ? "" : 'stroke-dasharray="3 2"'} />`;
+        }
+      });
+      svg.innerHTML = lines;
+    }
+
+    // Tool Modals
+    function openToolModal(type) {
+      const ov = document.getElementById("tool-overlay"), ttl = document.getElementById("tm-title"), body = document.getElementById("tm-body");
+      if (type === "notes") {
+        ttl.textContent = "📒 Note · 订房备注与避坑便签";
+        body.innerHTML = NOTES.map((n) => `
+          <div class="note-card">
+            <h4>${n.title}</h4>
+            ${n.copyItems ? `<div style="display:flex;flex-direction:column;gap:8px">${n.copyItems.map((ci) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div><strong>${ci.name}</strong><div style="color:#667385">${ci.text}</div></div>
+                <button class="mini-btn" type="button" data-copy="${ci.text}">📋 复制</button>
+              </div>`).join("")}</div>` : ""}
+            ${n.bullets ? `<ul>${n.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>` : ""}
+          </div>`).join("");
+        bindCommon(body);
+      } else if (type === "check") {
+        const renderChk = () => {
+          const done = CHECKLIST.filter((c) => state.checked[c.id]).length;
+          const pct = CHECKLIST.length ? Math.round((done / CHECKLIST.length) * 100) : 0;
+          const groups = [...new Set(CHECKLIST.map((c) => c.g))];
+          ttl.textContent = `✅ CheckList · 行前待办清单（${done}/${CHECKLIST.length}）`;
+          body.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>本地自动记忆勾选状态</span><strong>${pct}%</strong></div><div class="chk-prog"><div class="chk-prog-fill" style="width:${pct}%"></div></div>${groups.map((g) => `<div class="chk-grp">${g}</div>${CHECKLIST.filter((c) => c.g === g).map((c) => `<label class="chk-row ${state.checked[c.id] ? "done" : ""}"><input type="checkbox" data-chk="${c.id}" ${state.checked[c.id] ? "checked" : ""} /><span>${c.text}</span></label>`).join("")}`).join("")}<div style="display:flex;justify-content:flex-end;margin-top:10px"><button type="button" class="mini-btn" id="btn-reset-chk">↺ 重置勾选</button></div>`;
+          body.querySelectorAll("[data-chk]").forEach((inp) => inp.addEventListener("change", () => { state.checked[inp.dataset.chk] = inp.checked; saveJSON(CHK_KEY, state.checked); renderChk(); if (state.activeTab === "overview" || state.activeTab === "tools") renderPaneBody(); }));
+          document.getElementById("btn-reset-chk")?.addEventListener("click", () => { state.checked = {}; saveJSON(CHK_KEY, state.checked); renderChk(); if (state.activeTab === "overview" || state.activeTab === "tools") renderPaneBody(); });
+        };
+        renderChk();
+      } else if (type === "expenses") {
+        const b = getBudget();
+        ttl.textContent = "💰 Expenses · 旅行实账明细";
+        body.innerHTML = `${(BUDGET_CFG.items || []).map((it) => it.editable
+          ? `<div class="exp-row"><span>${it.label}</span><input class="edit-inp" data-edit-key="${it.key}" type="number" min="0" placeholder="${it.placeholder || "填实付¥"}" value="${state.edits[it.key] || ""}" /></div>`
+          : `<div class="exp-row"><span>${it.label}</span><strong>¥${Number(it.amount || 0).toLocaleString("en-US")}</strong></div>`
+        ).join("")}
+        <div class="exp-row" style="font-size:15.5px;font-weight:900;color:#1463a8;padding-top:12px"><span>${BUDGET_CFG.totalLabel || "核心合计"}</span><span id="budget-sum-val">${b.label}</span></div>
+        ${BUDGET_CFG.noteHtml ? `<p style="margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.55">${BUDGET_CFG.noteHtml}</p>` : ""}`;
+        body.querySelectorAll("[data-edit-key]").forEach((inp) => inp.addEventListener("input", () => {
+          state.edits[inp.dataset.editKey] = Math.max(0, parseInt(inp.value, 10) || 0);
+          saveJSON(EDIT_KEY, state.edits);
+          document.getElementById("budget-sum-val").textContent = getBudget().label;
+          updateTopBudget();
+          if (state.activeTab === "overview" || state.activeTab === "tools") renderPaneBody();
+        }));
+      } else if (type === "photos") {
+        ttl.textContent = "🖼️ Photo · 实景相册（点击查看大图）";
+        const seen = new Set(), tiles = [];
+        DAYS.forEach((d) => d.stops.forEach((s) => {
+          const src = photoUrl(s.photo);
+          if (src && !seen.has(src)) { seen.add(src); tiles.push({ src, cap: `${d.label} · ${POIS[s.poi].short}` }); }
+        }));
+        body.innerHTML = `<div class="photo-grid">${tiles.map((t) => `<div class="photo-tile" data-lb="${t.src}" data-lb-cap="${t.cap}"><img src="${t.src}" alt="${t.cap}" /><span>${t.cap}</span></div>`).join("")}</div>`;
+        bindCommon(body);
+      }
+      ov.classList.add("open");
+    }
+
+    function openMemoModal(sid) {
+      const s = STOP_MAP[sid]; if (!s) return;
+      const ov = document.getElementById("tool-overlay");
+      document.getElementById("tm-title").textContent = `📝 随手备注 · ${POIS[s.poi].short}`;
+      document.getElementById("tm-body").innerHTML = `<textarea id="memo-ta" class="memo-input" placeholder="记车次座位号、门票预约码、想吃的菜或提醒（本地自动保存）">${state.memos[sid] || ""}</textarea><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="mini-btn" id="btn-memo-clear">清空</button><button type="button" class="mini-btn mini-btn-pri" style="--day-col:${s.dayColor}" id="btn-memo-save">✓ 保存备注</button></div>`;
+      ov.classList.add("open");
+      document.getElementById("btn-memo-save").addEventListener("click", () => {
+        const v = document.getElementById("memo-ta").value.trim();
+        if (v) state.memos[sid] = v; else delete state.memos[sid];
+        saveJSON(MEMO_KEY, state.memos); ov.classList.remove("open"); renderPaneBody();
+      });
+      document.getElementById("btn-memo-clear").addEventListener("click", () => { delete state.memos[sid]; saveJSON(MEMO_KEY, state.memos); ov.classList.remove("open"); renderPaneBody(); });
+    }
+
+    function setSheetSnap(snap) {
+      state.sheetSnap = snap;
+      const pane = document.getElementById("itinerary-pane");
+      pane.classList.remove("sheet-map", "sheet-half", "sheet-full");
+      pane.classList.add(`sheet-${snap}`);
+      document.getElementById("btn-sheet-cycle").textContent = { map: "▴ 展开行程", half: "⤢ 全屏/地图", full: "▾ 看地图" }[snap];
+      setTimeout(() => { if (liveMap) { liveMap.invalidateSize(false); if (mapBounds) liveMap.fitBounds(mapBounds, getFitOptions()); layoutPills(); } }, 280);
+    }
+
+    const grab = document.getElementById("sheet-grab");
+    let startY = 0, dragging = false;
+    grab.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; dragging = true; startY = e.clientY; grab.setPointerCapture(e.pointerId); });
+    grab.addEventListener("pointerup", (e) => {
+      if (!dragging) return; dragging = false;
+      const dy = e.clientY - startY, order = ["full", "half", "map"], cur = order.indexOf(state.sheetSnap);
+      if (dy > 36 && cur < 2) setSheetSnap(order[cur + 1]); else if (dy < -36 && cur > 0) setSheetSnap(order[cur - 1]);
+    });
+    document.getElementById("btn-sheet-cycle").addEventListener("click", () => setSheetSnap(state.sheetSnap === "half" ? "map" : (state.sheetSnap === "map" ? "full" : "half")));
+
+    document.getElementById("btn-open-chk").addEventListener("click", () => openToolModal("check"));
+    document.getElementById("btn-open-exp").addEventListener("click", () => openToolModal("expenses"));
+    document.getElementById("tm-close").addEventListener("click", () => document.getElementById("tool-overlay").classList.remove("open"));
+    document.getElementById("tool-overlay").addEventListener("click", (e) => { if (e.target.id === "tool-overlay") e.currentTarget.classList.remove("open"); });
+    document.getElementById("lb-close").addEventListener("click", () => document.getElementById("lightbox").classList.remove("open"));
+    document.getElementById("lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") e.currentTarget.classList.remove("open"); });
+
+    document.getElementById("btn-collapse-pane").addEventListener("click", () => {
+      document.getElementById("workspace").classList.add("pane-collapsed");
+      document.getElementById("btn-expand-pane").style.display = "inline-flex";
+      setTimeout(() => { liveMap?.invalidateSize(false); if (mapBounds) liveMap.fitBounds(mapBounds, getFitOptions()); layoutPills(); }, 280);
+    });
+    document.getElementById("btn-expand-pane").addEventListener("click", () => {
+      document.getElementById("workspace").classList.remove("pane-collapsed");
+      document.getElementById("btn-expand-pane").style.display = "none";
+      setTimeout(() => { liveMap?.invalidateSize(false); if (mapBounds) liveMap.fitBounds(mapBounds, getFitOptions()); layoutPills(); }, 280);
+    });
+    document.getElementById("btn-sat").addEventListener("click", (e) => {
+      state.satMode = !state.satMode;
+      e.currentTarget.classList.toggle("active", state.satMode);
+      e.currentTarget.textContent = state.satMode ? "🗺️ 矢量" : "🛰️ 卫星";
+      if (!liveMap) return;
+      if (state.satMode) { liveMap.removeLayer(vecL); satImg.addTo(liveMap); satLbl.addTo(liveMap); }
+      else { liveMap.removeLayer(satImg); liveMap.removeLayer(satLbl); vecL.addTo(liveMap); }
+    });
+    document.getElementById("btn-fit").addEventListener("click", () => { if (mapBounds && liveMap) liveMap.fitBounds(mapBounds, { ...getFitOptions(), animate: true }); });
+    document.getElementById("btn-zin").addEventListener("click", () => liveMap?.zoomIn());
+    document.getElementById("btn-zout").addEventListener("click", () => liveMap?.zoomOut());
+    window.addEventListener("resize", () => { if (liveMap) { liveMap.invalidateSize(false); layoutPills(); } });
+
+    updateTopBudget(); renderPaneTabs(); renderPaneBody(); renderMapRibbon(); mountMap();
+  })();
+  </script>
+</body>
+</html>

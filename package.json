@@ -1,6 +1,6 @@
 {
   "name": "travel-planner-cn",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "description": "中国大陆一站式旅行规划 Agent 插件与 Skills 套装（兼容 Agent Plugins 1.0 / npx plugins / npx skills / skills sync / Antigravity / Codex / Claude Code / Cursor）",
   "license": "MIT",
   "author": {

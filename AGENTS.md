@@ -1,4 +1,4 @@
-# 中国旅行规划准则（Travel Planner CN）
+# 中国旅行规划准则（Travel Planner CN · v2.0）
 
 本插件启用时，所有旅行规划任务必须遵守以下核心质量与安全守则（同时适用于 Antigravity / OpenAI Codex / Claude Code / Cursor 等支持 `AGENTS.md` 与 Agent Skills 的客户端）：
 
@@ -17,7 +17,7 @@
 
 4. **优先核查实时数据，不靠记忆猜测（美团 MCP + 美团 H5 全量补全）**
    - 涉及酒店价格/评分/距离、景区门票与酒旅商品时，可先用 `meituan-travel`（美团酒旅 MCP `meituan_travel_query` / `mttravel` CLI）快速获取精选推荐，并严格遵循其零删减、图片内嵌、价格原样输出与合规标注规范；消费/订房前可按 `meituan-fenxiao-promotion-coupon` 规则在合适时机提示或协助领取美团专属红包。
-   - **补齐美团全量房源与未打码实价**：由于 `mttravel` 每次仅返回 3–5 家精选门店且价格常脱敏为 `￥2XX起/晚`，而 `hotel.meituan.com` 电脑端易返回 403，**凡需查全量美团酒店、挖掘商圈 4.3–4.8★ 平价高分店或核查指定日期精确未打码房价时，优先通过 Ego Lite（`ego-browser`）直接访问美团手机网页版（`https://i.meituan.com/awp/h5/hotel/search/search.html` / `list.html`）**，复用用户已登录态按精确入离日期、地铁站/商圈与房型（如「大床房」「双床房」）拉取全量真实报价（并在对话中清晰标明「美团网页实测」；若需查细分窗型/退改细节或叠券，再提醒用户回美团 App 核对下单）。
+   - **补齐美团全量房源与未打码实价**：由于 `mttravel` 每次仅返回 3–5 家精选门店且价格常脱敏为 `￥2XX起/晚`，而 `hotel.meituan.com` 电脑端易返回 403，**凡需查全量美团酒店、挖掘商圈 4.3–4.8★ 平价高分店或核查指定日期精确未打码房价时，必须通过 Ego Lite（`ego-browser`）直接访问美团手机网页版（`https://i.meituan.com/awp/h5/hotel/search/search.html` / `list.html`）**，复用用户已登录态按精确入离日期、地铁站/商圈与房型（如「大床房」「双床房」）拉取全量真实报价（并在对话中清晰标明「美团网页实测」；若需查细分窗型/退改细节或叠券，再提醒用户回美团 App 核对下单）。
    - 涉及具体日期余票、票价、节假日当天精确房价与国内实时机票价时，**必须按精确入住/出行日期实测查询，只报最便宜且符合入住人数的具体房型精确到手价（注明房型名、有无外窗与退改政策）**；**严禁把攻略文章里的平时参考价或模糊区间（如「约 ¥260–350」）写入节假日推荐或网页卡片**，未经精确日期实测的酒店一律不得上架推荐。
 
 5. **网页实测优先使用 Ego Lite（`ego-browser`）**
@@ -34,6 +34,12 @@
    - 推荐酒店、换乘方案或串联景点时，**必须调用高德地图 MCP**（`maps_direction_walking` / `maps_direction_transit_integrated` / `maps_direction_driving`）实测**门到门真实距离 + 步行米数 + 地铁/公交加步行总耗时 + 驾车打车耗时**（标注美团距离时保留其合规标注，同时并列给出高德实测导航结果纠偏）。
    - **必须核对出行时段与公共交通停运时间**：涉及晚间/深夜行程（如 21:30 后夜市、清吧、足浴、夜场演出、晚班火车接驳），必须核查当地地铁末班车（多数城市约 23:00 始发）与公交末班车（多在 21:30–22:30 停运），避免推荐「到点已停运」的公交/地铁方案，并明确给出末班车后的打车兜底耗时与距离。
 
+8. **标准化互动攻略 HTML 交付机制（仿「圆周旅迹」模板 + 实机质检门禁）**
+   - 当行程方案基本确定，或用户要求生成随身攻略网页、互动地图 HTML 时，**必须采用 `cn-travel-handbook-html` 的标准化模板与脚本流水线**，严禁每次从零手写整套 HTML/CSS/JS：
+     1. **单一数据源**：先产出经过高德实测坐标/耗时、12306/美团 H5 实测价格及本地实景图核验的 `trip.json`（未订酒店保留 `editable: true` 实付输入框，绝不写死猜测房价）。
+     2. **标准模板渲染**：调用 `skills/cn-travel-handbook-html/scripts/render_handbook.mjs` 一键生成 **双版「圆周旅迹风」互动攻略**——本地真实高德地图版 `index.html`（桌面端左侧点阵手账时间轴 + 右侧实时高德地图分屏；手机端顶部地图 + 底部三档可拖拽抽屉；4 色分日动线、卡片间高德交通耗时条、弹性开关、随手备注与 4 张马卡龙工具卡）以及侧栏免 CSP 阻拦矢量预览版。
+     3. **实机门禁放行**：交付链接前，必须运行 `skills/cn-travel-handbook-html/scripts/verify_handbook.mjs --browser` 通过静态语法/图源/零凭证泄露检查及 Desktop + 390px 手机端零图钉重叠、零抽屉遮挡实机核验（`"ok": true`），不通过则先修复再交付。
+
 ## 内置 Skills 索引（`skills/`）
 
 | Skill | 目录 | 适用场景 |
@@ -42,6 +48,6 @@
 | `cn-transport-hotel-searcher` | `skills/cn-transport-hotel-searcher/SKILL.md` | 12306/含税机票全包总账、酒店选区、美团 H5 & 携程实价比价与排雷 |
 | `cn-social-guide-researcher` | `skills/cn-social-guide-researcher/SKILL.md` | 小红书/B站二刷灵感挖掘、近期实况天气与三级差评防刷单核查 |
 | `cn-itinerary-builder` | `skills/cn-itinerary-builder/SKILL.md` | 片区聚类逐日行程、作息/无障碍约束、索道检修与末班车校验 |
-| `cn-travel-handbook-html` | `skills/cn-travel-handbook-html/SKILL.md` | 生成离线可用的移动端随身手账 + 全屏高德 GCJ-02 穿梭地图 HTML |
+| `cn-travel-handbook-html` | `skills/cn-travel-handbook-html/SKILL.md` | v2.0 仿「圆周旅迹」双版标准 HTML 随身攻略模板、一键渲染器与实机质检门禁 |
 | `meituan-travel` | `skills/meituan-travel/SKILL.md` | 美团酒旅实时供给查询（酒店/机火/门票/攻略）与合规渲染 |
 | `meituan-fenxiao-promotion-coupon` | `skills/meituan-fenxiao-promotion-coupon/SKILL.md` | 美团专属红包/大额优惠券一键领取与每日提醒 |

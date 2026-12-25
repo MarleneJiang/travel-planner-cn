@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.6.0-0f5c54" />
+  <img alt="Version" src="https://img.shields.io/badge/version-2.0.0-0f5c54" />
   <img alt="Skills" src="https://img.shields.io/badge/skills-7-197b70" />
   <img alt="MCP Servers" src="https://img.shields.io/badge/MCP-Amap%20%2B%20Meituan-ff8a5b" />
   <img alt="Standards" src="https://img.shields.io/badge/spec-Agent%20Plugins%201.0%20%7C%20Agent%20Skills-2b2d42" />
@@ -21,14 +21,14 @@
 
 ## 核心特色
 
-不同于只会背攻略模板的通用 Prompt，**`travel-planner-cn`** 把**真实工具链（高德地图 MCP + 美团酒旅 MCP + Ego Lite 登录态实测）**与**7 条强约束规划法则**打包进一套标准化的跨平台仓库，解决中国大陆自由行最常见的 6 大痛点：
+不同于只会背攻略模板的通用 Prompt，**`travel-planner-cn v2.0`** 把**真实工具链（高德地图 MCP + 美团酒旅 MCP + Ego Lite 登录态实测）**、**8 条强约束规划法则**与**仿「圆周旅迹」双版标准 HTML 攻略流水线**打包进一套标准化的跨平台仓库，解决中国大陆自由行最常见的 6 大痛点：
 
 - **拒绝“平台直线距离”骗局**：强制调用高德地图 MCP 实测**门到门步行米数、地铁/公交加步行总耗时、打车耗时与晚间末班车停运时间**。
 - **算清全包总账**：机票自动叠加机建费（¥50）+ 当月燃油附加费 + 两端机场交通 + 托运行李额；严防“凌晨 0 点到达卧铺还要多付一晚高价房”的鸡肋夜车。
 - **防刷好评 · 三级差评排雷（🟢/🟡/🔴）**：跨平台交叉核验美团 / 高德 / 携程评分反差（揭穿商住楼公寓“美团 4.8★、高德 3.8★”的好评返现水分），按致命度分级给出具体避坑备注。
 - **真实作息与无障碍硬约束**：按用户真实起床时间（如 9:00 自然醒）与同行人需求（不爬山、老人/儿童、听力/感官无障碍等）过滤全行程。
 - **实价实测 + 专属领券闭环**：结合美团酒旅实时供给、Ego Lite 复用登录态直查美团手机版（`i.meituan.com`）全量未打码房价/携程/12306/小红书/B站，并内置美团专属红包领券 Skill。
-- **离线手机随身手账 HTML**：一键生成日间高对比 Mobile-First 互动手账，内置全屏高德 GCJ-02 飞线穿梭地图（免 API Key）、一键唤起高德导航、多方案实时预算与本地持久化打勾清单。
+- **仿「圆周旅迹」双版标准 HTML 攻略 + 实机门禁（v2.0 新增）**：不再每次从零手写 HTML 导致排版回归——通过单一 `trip.json` 运行 `render_handbook.mjs` 一键生成**本地真实高德 GCJ-02 地图版（桌面点阵分屏 / 手机三档拖拽抽屉）**与**侧栏免 CSP 矢量预览版**，内置 4 色分日动线、高德交通耗时条、弹性行程开关、单站备注与 4 张马卡龙工具卡，并用 `verify_handbook.mjs --browser` 自动完成 Desktop + 390px 手机端零重叠/零遮挡/零密钥泄露门禁验收。
 
 ---
 
@@ -376,7 +376,15 @@ travel-planner-cn/
     ├── cn-transport-hotel-searcher/       # 大交通总账 + 酒店选区 + 跨平台排雷
     ├── cn-social-guide-researcher/        # 小红书/B站灵感挖掘 + 三级差评排雷
     ├── cn-itinerary-builder/              # 片区聚类逐日行程 + 检修/末班车核验
-    ├── cn-travel-handbook-html/           # 离线手机随身互动手账 + 高德 GCJ-02 飞线地图
+    ├── cn-travel-handbook-html/           # v2.0 仿「圆周旅迹」双版标准 HTML 模板 + 渲染与质检流水线
+    │   ├── SKILL.md                       # 标准化 SOP 与 trip.json Schema 规范
+    │   ├── assets/vendor/leaflet.{js,css} # 本地离线 Leaflet（零外网 CDN）
+    │   ├── templates/
+    │   │   ├── amap-handbook.template.html    # 本地真实高德 GCJ-02 分屏/三档抽屉模板
+    │   │   └── panel-handbook.template.html   # 侧栏免 CSP 阻拦矢量地图预览模板
+    │   └── scripts/
+    │       ├── render_handbook.mjs        # trip.json 校验 + 双版渲染 + 静态资源自动打包
+    │       └── verify_handbook.mjs        # 静态语法/零泄露 + Ego Lite 双端实机质检门禁
     ├── meituan-travel/                    # 美团酒旅实时供给查询与合规展示
     └── meituan-fenxiao-promotion-coupon/  # 美团专属红包领券 + 定时提醒 + 诊断工具
 ```
@@ -400,7 +408,7 @@ travel-planner-cn/
 | `cn-transport-hotel-searcher` | 查大交通、比机火、选住宿片区与酒店排雷 | 12306 高铁（含候补与买长乘短）与含税机票全包总账、美团 H5 & 携程精确日期未打码实价、美团/高德/携程跨平台评分反差体检、高德门到门步行与末班车核查 |
 | `cn-social-guide-researcher` | 搜好玩的、看小红书/B站攻略、避雷与防刷好评 | 挖掘二刷小众体验与近期实况天气/排队、软广过滤、**🟢/🟡/🔴 三级差评致命度排雷**并二次核真 |
 | `cn-itinerary-builder` | 排逐日行程、优化动线 | 按地理片区聚类防折返，严格遵循自然醒作息与无障碍偏好，核对周一闭馆、索道检修、放票时间与 21:30 后末班车兜底 |
-| `cn-travel-handbook-html` | 做旅行可视化网页、出游随身看 | 生成 `file://` 离线双击可用的 Mobile-First 手账网页：4 大拇指导航、全屏高德 GCJ-02 飞线地图（零 API Key）、实景灯箱、一键高德导航、本地打勾清单 |
+| `cn-travel-handbook-html` | 做旅行可视化网页、固化随身攻略 | **v2.0 标准模板流水线**：从单一 `trip.json` 经 `render_handbook.mjs` 一键生成仿「圆周旅迹」双版互动攻略（本地真实高德地图 `index.html` + 侧栏免 CSP 矢量预览版），支持桌面点阵分屏、手机三档拖拽抽屉、4 色分日动线、高德交通条、弹性开关、随手备注与 4 张马卡龙工具卡，并经 `verify_handbook.mjs --browser` 实机门禁验收 |
 | `meituan-travel` | 查美团实时酒店/门票/机火/攻略 | 通过 `meituan_travel_query` / `mttravel` 获取美团实时供给，严格遵循零删减、图片内嵌、价格原样输出与合规标注 |
 | `meituan-fenxiao-promotion-coupon` | 领美团专属大额红包/优惠券、每日提醒 | 覆盖吃喝玩乐酒旅全场景领券、活动查询与定时提醒，附独立 `DOCTOR.md` 排障手册 |
 
