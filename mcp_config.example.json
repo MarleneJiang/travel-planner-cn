@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "amap": {
+      "url": "https://mcp.amap.com/mcp?key=<YOUR_AMAP_MAPS_API_KEY>"
+    },
+    "meituan": {
+      "command": "node",
+      "args": [
+        "<YOUR_HOME>/.gemini/config/plugins/travel-planner-cn/scripts/meituan-travel-mcp.mjs"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "travel-planner-cn",
+  "displayName": "中国旅行规划助手",
+  "version": "1.6.0",
+  "description": "一站式中国大陆旅行规划插件：内置高德地图 MCP 与美团酒旅 MCP，整合美团专属优惠券、Ego Lite 登录态实测（美团手机版 i.meituan.com 全量未打码房价/携程/12306/小红书/B站）、跨平台防刷好评差评排雷、高德门到门真实导航与末班车核查、目的地比选、真实总账比价、片区聚类行程与手机/平板互动手账地图。",
+  "logo": "assets/logo.svg",
+  "homepage": "https://github.com/MarleneJiang/travel-planner-cn",
+  "repository": "https://github.com/MarleneJiang/travel-planner-cn",
+  "suggestedPrompts": [
+    "帮我查这周末长沙五一广场附近 500 元内高分酒店（用美团实时数据）",
+    "元旦从广州和杭州双城出发玩 3 天，帮我比选目的地并算清高铁机票总账",
+    "把我的旅行路线做成方便手机随身看的互动地图与高德导航手账 HTML"
+  ]
+}

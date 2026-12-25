@@ -1,0 +1,9 @@
+# 将以下内容追加到 ~/.codex/config.toml（或项目根目录 .codex/config.toml）
+# 请将 <YOUR_AMAP_MAPS_API_KEY> 与 <YOUR_HOME> 替换为本机实际值，切勿提交到公开仓库。
+
+[mcp_servers.amap]
+url = "https://mcp.amap.com/mcp?key=<YOUR_AMAP_MAPS_API_KEY>"
+
+[mcp_servers.meituan]
+command = "node"
+args = ["<YOUR_HOME>/.agents/travel-planner-cn/scripts/meituan-travel-mcp.mjs"]

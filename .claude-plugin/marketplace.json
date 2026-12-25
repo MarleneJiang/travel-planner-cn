@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "travel-planner-cn",
+  "owner": {
+    "name": "MarleneJiang",
+    "url": "https://github.com/MarleneJiang"
+  },
+  "description": "中国大陆一站式旅行规划 Agent 插件与 Skills 集合（兼容 Claude Code / Codex / Antigravity / Cursor / npx skills）。",
+  "plugins": [
+    {
+      "name": "travel-planner-cn",
+      "source": "./",
+      "description": "内置 7 大中国大陆旅行规划 Skills、高德地图 & 美团酒旅 MCP 接入方案与全流程防坑准则。",
+      "version": "1.6.0"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "travel-planner-cn-marketplace",
+  "plugins": [
+    {
+      "name": "travel-planner-cn",
+      "source": {
+        "source": "local",
+        "path": "./"
+      }
+    }
+  ]
+}
