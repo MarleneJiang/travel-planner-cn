@@ -1,7 +1,7 @@
 {
   "name": "travel-planner-cn",
   "displayName": "中国旅行规划助手",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "一站式中国大陆旅行规划插件：内置高德地图 MCP 与美团酒旅 MCP，整合美团专属优惠券、Ego Lite 登录态实测（美团 H5 全量未打码房价/携程/12306/小红书/B站）、跨平台防刷好评排雷、高德门到门导航与末班车核查，并配备仿「圆周旅迹」双版标准 HTML 随身攻略模板、一键渲染器与实机质检门禁。",
   "logo": "assets/logo.svg",
   "homepage": "https://github.com/MarleneJiang/travel-planner-cn",

@@ -11,7 +11,7 @@
       "name": "travel-planner-cn",
       "source": "./",
       "description": "内置 7 大中国大陆旅行规划 Skills、高德地图 & 美团酒旅 MCP、全流程防坑准则，以及仿「圆周旅迹」双版标准 HTML 攻略模板、一键渲染器与实机质检门禁。",
-      "version": "2.0.0"
+      "version": "2.0.1"
     }
   ]
 }
