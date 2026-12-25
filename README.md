@@ -6,14 +6,14 @@
 
 <p align="center">
   <strong>跨平台中国大陆一站式旅行规划 Agent 插件 &amp; Skills 套装</strong><br />
-  遵循 <a href="https://agentskills.io">Agent Skills</a> 开放标准与 Vercel <code>npx skills</code> / OpenAI Codex / Claude Code / Antigravity 插件规范
+  遵循 <a href="https://agent-plugins.org">Agent Plugins 1.0</a> 与 <a href="https://agentskills.io">Agent Skills</a> 开放标准，兼容 <code>npx plugins</code> / <code>npx skills</code> / <code>skills sync</code> / Antigravity / Codex / Claude Code / Cursor
 </p>
 
 <p align="center">
   <img alt="Version" src="https://img.shields.io/badge/version-1.6.0-0f5c54" />
   <img alt="Skills" src="https://img.shields.io/badge/skills-7-197b70" />
   <img alt="MCP Servers" src="https://img.shields.io/badge/MCP-Amap%20%2B%20Meituan-ff8a5b" />
-  <img alt="Compatible" src="https://img.shields.io/badge/works%20with-Antigravity%20%7C%20Codex%20%7C%20Claude%20Code%20%7C%20Cursor-2b2d42" />
+  <img alt="Standards" src="https://img.shields.io/badge/spec-Agent%20Plugins%201.0%20%7C%20Agent%20Skills-2b2d42" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue" />
 </p>
 
@@ -34,23 +34,46 @@
 
 ## 快速安装（按你的 AI 客户端选择）
 
-本仓库参考 **`vercel-labs/agent-skills`**、**`vercel/vercel-plugin`** 与 **`openai/plugins`** 官方仓库范式组织，一份仓库同时兼容多种主流 AI Agent 客户端：
+本仓库同时对齐 **Agent Plugins 1.0.0**（[`agent-plugins.org`](https://agent-plugins.org/)）、**Vercel `npx plugins` / `npx skills`**、**Anthony Fu `skills sync`（npm 包同步）**、**`openai/plugins`** 与 **Antigravity** 官方仓库规范，一份仓库通用全生态：
 
-| 客户端 | 推荐安装方式 | 支持内容 |
+| 安装方式 / 客户端 | 推荐命令 | 自动安装内容 |
 | --- | --- | --- |
-| **通用全生态（Vercel `skills` CLI）** | `npx skills add MarleneJiang/travel-planner-cn` | 7 大 `SKILL.md` 自动分发到 Codex / Claude Code / Cursor / Antigravity / Gemini CLI / Windsurf |
-| **Antigravity** | 克隆至 `~/.gemini/config/plugins/travel-planner-cn` + `install.sh` | 完整插件（`plugin.json` + 7 Skills + `rules/AGENTS.md` + 2 大 MCP 一体化） |
-| **OpenAI Codex** | `npx skills add ... -a codex` + `codex mcp add`（或 `.codex-plugin` / `.agents/plugins/marketplace.json`） | 7 Skills + `AGENTS.md` + Codex MCP Server |
-| **Claude Code** | `claude plugin marketplace add MarleneJiang/travel-planner-cn` + `claude mcp add` | 完整 `.claude-plugin` 插件市场 + 7 Skills + Claude MCP Server |
-| **Cursor / Windsurf / Gemini CLI** | `npx skills add ... -a cursor` + 复制 `mcp_config.example.json` | 7 Skills + `AGENTS.md` + MCP Server |
+| **整包插件 CLI（Agent Plugins 1.0）** | `npx plugins add MarleneJiang/travel-planner-cn` | **一次带走 `7 skills + 1 rule + MCP`**（支持 Claude Code / Cursor / Codex / Grok Build / Kimi Code / Copilot CLI / VS Code） |
+| **Vercel `skills` CLI（单/全量 Skills）** | `npx skills add MarleneJiang/travel-planner-cn` | 7 大 `SKILL.md` 按需分发到 Codex / Claude Code / Cursor / Antigravity / Gemini CLI / Windsurf |
+| **npm 依赖同步（Anthony Fu `skills sync` 风格）** | `pnpm i -D skills github:MarleneJiang/travel-planner-cn && npx skills sync -y` | 像前端依赖一样通过 `package.json` 自动同步全部 7 个 Skills 并用 `skills-lock.json` 锁版本 |
+| **Antigravity 原生插件** | 克隆至 `~/.gemini/config/plugins/travel-planner-cn` + `install.sh` | 完整插件（`plugin.json` + 7 Skills + `rules/AGENTS.md` + 2 大 MCP 一体化） |
+| **OpenAI Codex / Claude Code / Cursor 手动接入** | `codex mcp add` / `claude mcp add` / `npx add-mcp` | 精确自定义 MCP 路径与环境变量 |
 
-> **安全提示**：本仓库已完全脱敏，**不包含任何真实 API Key 或个人 Token**。安装插件/Skills 后，请按下一节 [Token 与凭证申请配置指南](#token-与凭证申请配置指南) 在本机完成配置（所有密钥文件均在 `.gitignore` 中，且采用 `0600` 权限仅本机保存）。
+> **安全提示**：本仓库已完全脱敏，**不包含任何真实 API Key 或个人 Token**（`mcp.json` 与 `.mcp.json` 仅使用环境变量 `${AMAP_MAPS_API_KEY}`）。安装后请按下一节 [Token 与凭证申请配置指南](#token-与凭证申请配置指南) 在本机配置高德 Key 与美团 Token。
 
 ---
 
-### 方式 1：使用 Vercel `skills` CLI 一键安装 Skills（推荐 · 适配 Codex / Claude Code / Cursor 等）
+### 方式 1：使用 `npx plugins` 一键整包安装（推荐 · Agent Plugins 1.0.0）
 
-如果你已安装 Node.js（v18+），无需手动复制目录，直接使用官方 `skills` CLI 即可安装：
+适用于 **Claude Code / Cursor / OpenAI Codex / Kimi Code / Grok Build / GitHub Copilot CLI / VS Code**，一次安装 **7 个 Skills + 全局规则 + MCP 配置**：
+
+```bash
+# 1. 预览本仓库内可安装的插件组件（应显示：7 skills, 1 rule, mcp）
+npx plugins discover MarleneJiang/travel-planner-cn
+
+# 2. 一键安装（自动检测本机客户端，或用 --target 指定 codex / cursor / claude-code）
+npx plugins add MarleneJiang/travel-planner-cn
+npx plugins add MarleneJiang/travel-planner-cn --target codex
+npx plugins add MarleneJiang/travel-planner-cn --target cursor
+
+# 3. 导出高德地图 Web 服务 Key 环境变量（建议写入 ~/.zshrc 或 ~/.bashrc）
+export AMAP_MAPS_API_KEY="<YOUR_AMAP_MAPS_API_KEY>"
+
+# 4. 安装美团酒旅 CLI 与 Python httpx（并按下方指南配置 ~/.config/meituan-travel/config.json）
+npm i -g @meituan-travel/travel-cli
+python3 -m pip install httpx
+```
+
+---
+
+### 方式 2：使用 Vercel `skills` CLI 或 npm `skills sync`（Anthony Fu 工作流）
+
+#### A. 直接从 GitHub 安装 Skills（`npx skills add`）
 
 ```bash
 # 1. 交互式安装全部 7 个旅行 Skills（自动选择客户端与安装作用域）
@@ -67,11 +90,31 @@ npx skills add MarleneJiang/travel-planner-cn --skill cn-itinerary-builder
 npx skills add MarleneJiang/travel-planner-cn --skill cn-travel-handbook-html
 ```
 
-> `npx skills add` 会自动安装 `skills/` 下的全部技能。如需同时启用 **高德地图 MCP** 与 **美团酒旅 MCP**，请继续完成下方的对应客户端 MCP 绑定与 [Token 配置](#token-与凭证申请配置指南)。
+#### B. 作为项目 npm 依赖自动同步（参考 `antfu/skills-pack` + `skills sync`）
+
+本仓库根目录已配置规范的 [`package.json`](./package.json)，支持像 `@antfu/skills` 一样把整套旅行 Skills 作为开发依赖接入项目并自动同步：
+
+```bash
+pnpm i -D skills github:MarleneJiang/travel-planner-cn
+```
+
+在你的项目 `package.json` 中加入 `prepare` 钩子：
+
+```json
+{
+  "scripts": {
+    "prepare": "skills sync -y"
+  }
+}
+```
+
+运行 `pnpm i` 或 `npx skills sync -y` 后，CLI 会自动从 `node_modules/travel-planner-cn/skills/` 将全部 7 个 Skills 链接同步到 `.agents/skills/` 及已安装的 AI 客户端目录，并生成 `skills-lock.json` 锁定版本。
+
+> 若仅通过 `skills` CLI 安装了 Skills，可通过 `npx -y add-mcp "https://mcp.amap.com/mcp?key=<YOUR_AMAP_MAPS_API_KEY>" -g` 或下方各客户端指令单独绑定高德与美团 MCP Server。
 
 ---
 
-### 方式 2：Antigravity 原生插件安装（最完整体验）
+### 方式 3：Antigravity 原生插件安装（最完整体验）
 
 #### macOS / Linux（一键脚本）
 
@@ -103,7 +146,7 @@ python -m pip install httpx
 
 ---
 
-### 方式 3：OpenAI Codex CLI / Codex Plugin 安装
+### 方式 4：OpenAI Codex CLI / Codex Plugin 安装
 
 仓库根目录已按 `openai/plugins` 规范内置 `.codex-plugin/plugin.json`、`.agents/plugins/marketplace.json`、`AGENTS.md` 与 `codex.config.example.toml`。
 
@@ -134,9 +177,9 @@ bash /tmp/travel-planner-cn/install.sh --target codex
 
 ---
 
-### 方式 4：Claude Code 原生插件市场安装
+### 方式 5：Claude Code 原生插件市场安装
 
-仓库根目录已按 `vercel/vercel-plugin` 规范内置 `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 与 `.mcp.example.json`。
+仓库根目录已按 `vercel/vercel-plugin` 规范内置 `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 与零密钥 `.mcp.json`。
 
 ```bash
 # 1. 注册插件市场（或在 Claude Code 会话内执行 /plugin marketplace add MarleneJiang/travel-planner-cn）
@@ -159,7 +202,7 @@ claude mcp add --transport stdio meituan -- "$(command -v node)" "$HOME/.agents/
 
 ---
 
-### 方式 5：Cursor / Windsurf / Gemini CLI 等其他客户端
+### 方式 6：Cursor / Windsurf / Gemini CLI 等其他客户端
 
 ```bash
 # 1. 安装 Skills（将 cursor 替换为你的客户端标识，或省略 -a 交互选择）
@@ -299,15 +342,18 @@ python3 -m pip install httpx
 
 ## 仓库架构
 
-本仓库采用**一份核心内容 + 多端清单适配**的架构（参考 Vercel `agent-skills`、`vercel-plugin` 与 OpenAI `openai/plugins`）：
+本仓库采用**一份核心内容 + 多端标准清单适配**的架构（同时兼容 Agent Plugins 1.0.0、`npx plugins`、`npx skills` / `skills sync`、OpenAI `openai/plugins`、Claude Code 与 Antigravity）：
 
 ```text
 travel-planner-cn/
 ├── README.md                              # 完整安装、Token 配置与多客户端使用指南
 ├── LICENSE                                # MIT 开源协议
-├── .gitignore                             # 严格屏蔽 mcp_config.json / .mcp.json / 缓存 / 密钥
+├── .gitignore                             # 严格屏蔽 mcp_config.json / .env / 缓存 / 本地密钥
+├── package.json                           # npm 包清单（支持 skills sync 自动同步 & bin 导出）
 ├── AGENTS.md                              # 通用全局规则（Codex / Cursor / Gemini CLI / 团队协作）
 ├── plugin.json                            # Antigravity 原生插件清单
+├── mcp.json                               # Agent Plugins 1.0.0 标准 MCP 声明（零密钥，仅用环境变量）
+├── .mcp.json                              # npx plugins / Claude Code / Codex MCP 声明（零密钥，仅用环境变量）
 ├── .claude-plugin/
 │   ├── plugin.json                        # Claude Code 插件清单
 │   └── marketplace.json                   # Claude Code 插件市场索引
@@ -317,7 +363,6 @@ travel-planner-cn/
 │   └── plugins/
 │       └── marketplace.json               # Codex 仓库/用户级插件市场索引
 ├── mcp_config.example.json                # Antigravity / Cursor MCP 脱敏模板
-├── .mcp.example.json                      # Claude Code MCP 脱敏模板（环境变量方式）
 ├── codex.config.example.toml              # Codex CLI (~/.codex/config.toml) MCP 脱敏模板
 ├── install.sh                             # macOS / Linux 一键安装与脱敏配置脚本
 ├── assets/
@@ -326,7 +371,7 @@ travel-planner-cn/
 │   └── AGENTS.md                          # Antigravity 插件内置规则（启用即自动生效）
 ├── scripts/
 │   └── meituan-travel-mcp.mjs             # 美团酒旅 Stdio MCP Server（跨平台自动寻址 + 输出脱敏）
-└── skills/                                # Agent Skills 标准目录（npx skills add 自动扫描）
+└── skills/                                # Agent Skills 标准目录（npx skills / skills sync 自动扫描）
     ├── cn-destination-recommender/        # 目的地横向比选
     ├── cn-transport-hotel-searcher/       # 大交通总账 + 酒店选区 + 跨平台排雷
     ├── cn-social-guide-researcher/        # 小红书/B站灵感挖掘 + 三级差评排雷
@@ -390,5 +435,5 @@ travel-planner-cn/
 ## 隐私与开源合规说明
 
 - 本仓库所有示例代码、配置模板与脚本均已彻底脱敏，不含任何个人 API Key、Token、账号信息或本机用户路径。
-- 如你 Fork 或基于本仓库二次定制，请务必保持 `mcp_config.json`、`.mcp.json`、`auth_tokens.json` 在 `.gitignore` 忽略列表中，切勿将真实密钥提交到公开仓库。
+- 如你 Fork 或基于本仓库二次定制，请务必保持 `mcp_config.json`、`.env`、`auth_tokens.json` 在 `.gitignore` 忽略列表中，且切勿在 `mcp.json` / `.mcp.json` 中硬编码真实 Key（保持使用 `${AMAP_MAPS_API_KEY}` 环境变量占位）。
 - `meituan-fenxiao-promotion-coupon` 子目录遵循其附带的 [`terms-of-service.md`](./skills/meituan-fenxiao-promotion-coupon/terms-of-service.md) 使用规范，原始脚本逻辑未作篡改。

@@ -1,6 +1,5 @@
 # Local secrets & machine-specific MCP configs (NEVER commit real keys!)
 mcp_config.json
-.mcp.json
 *.local.json
 .env
 .env.*
